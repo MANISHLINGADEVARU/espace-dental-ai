@@ -283,7 +283,7 @@ erDiagram
 
 Below is the direct, zero-lookup end-to-end inference output of the retrained **Two-Stage Multi-Task AttentionResUNet** on **4 completely unseen Held-Out Test radiographs** spanning all 4 scanner resolutions (`1662×952` ruler JPG, `1844×1044` NewTom JPG, `2121×1189` high-res PNG, and `2048×1127` Light-box `.tif` with white borders):
 
-![Unseen Multi-Scanner OPG Verification](results/figures/unseen_opg_verification.png)
+![Unseen Multi-Scanner OPG Verification](results/figures/unseen_opg_verification.jpg)
 
 ---
 

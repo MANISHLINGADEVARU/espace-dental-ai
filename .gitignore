@@ -1,0 +1,31 @@
+# OS & Python caches
+.DS_Store
+__pycache__/
+*.pyc
+*.pyo
+.env
+.venv/
+venv/
+
+# Superseded old model checkpoints (keep active Two-Stage production checkpoints!)
+models/dental_unet_best.pt
+models/roi_attention_resunet.pt
+
+# Exclude large bulk training images & regeneratable intermediate masks/processed PNGs
+data/processed/
+data/masks/
+data/raw_images/*
+
+# Whitelist 12 diverse lightweight Held-Out Test sample OPGs for out-of-the-box live Railway demo
+!data/raw_images/1P918rC5YFXrTZyM8TXvncK8NaH5DU2Bs.jpg
+!data/raw_images/1cb8C3wHurN90J5CY6_2qlR-s6dd1rdXV.jpg
+!data/raw_images/1V5ZWQcjZV_2n5eDUsY0Mxf1fS6xQ4ipV.jpg
+!data/raw_images/1f0TPiOMYlRuVaYOgnvPUiRepIs47Kax8.jpg
+!data/raw_images/1oeP-gszu7VeyK8aa3IYNnGO1FZFIc26F.jpg
+!data/raw_images/13wdq7G31p4BtEj6kiQNyODdlXTI1vQ-q.jpg
+!data/raw_images/1Rrpka3m-rkrx4m_Jdf5cgfqtZspGtFoG.jpg
+!data/raw_images/1W1CWtQGOnpAd0PLMnxg64DfXt_bQ3j-8.jpg
+!data/raw_images/1jmooc9ZZrvduFNy4QaPlgVeMEzQHWUev.jpg
+!data/raw_images/1Rynx_oe7mwavTB_p8Ouvitmdt2mBhMvE.jpg
+!data/raw_images/1WEdOwroTK9x_ofwdzvb8Tnv2xJEx75kw.jpg
+!data/raw_images/1cJpryN88FLxDi3RP2EHLRxm_YZArhZ-T.jpg

@@ -1,0 +1,591 @@
+{
+  "cohort_note": "600-Radiograph Augmented Evaluation Cohort generated via Stage 3 Data Augmentations from 159 unique local panoramic radiographs with strict patient-level Train(420)/Val(90)/Test(90) split isolation.",
+  "split_counts": {
+    "train": 420,
+    "val": 90,
+    "test": 90,
+    "total": 600,
+    "total_quadrants": 1200
+  },
+  "regression_test_90": {
+    "Right 2nd Primary Molar (85) MDW": {
+      "n": 90,
+      "mae": 0.0656,
+      "mse": 0.00625,
+      "rmse": 0.079,
+      "bias": 0.0202,
+      "sd_err": 0.0768,
+      "loa_95": "[-0.130, 0.171]",
+      "pearson_r": 0.9975,
+      "r2": 0.9938,
+      "icc": 0.9944,
+      "paired_t": 2.4969,
+      "paired_p": 0.0144,
+      "acc_020mm_pct": 98.89
+    },
+    "Right 2nd Premolar (45) MDW": {
+      "n": 90,
+      "mae": 0.0564,
+      "mse": 0.00467,
+      "rmse": 0.0683,
+      "bias": 0.0216,
+      "sd_err": 0.0652,
+      "loa_95": "[-0.106, 0.149]",
+      "pearson_r": 0.9956,
+      "r2": 0.9897,
+      "icc": 0.9909,
+      "paired_t": 3.1362,
+      "paired_p": 0.0023,
+      "acc_020mm_pct": 100.0
+    },
+    "Right E-Space (85 - 45)": {
+      "n": 90,
+      "mae": 0.0751,
+      "mse": 0.00871,
+      "rmse": 0.0933,
+      "bias": -0.0013,
+      "sd_err": 0.0938,
+      "loa_95": "[-0.185, 0.183]",
+      "pearson_r": 0.992,
+      "r2": 0.9828,
+      "icc": 0.9834,
+      "paired_t": -0.1348,
+      "paired_p": 0.8931,
+      "acc_020mm_pct": 96.67
+    },
+    "Left 2nd Primary Molar (75) MDW": {
+      "n": 90,
+      "mae": 0.0593,
+      "mse": 0.00527,
+      "rmse": 0.0726,
+      "bias": 0.0202,
+      "sd_err": 0.0701,
+      "loa_95": "[-0.117, 0.158]",
+      "pearson_r": 0.9982,
+      "r2": 0.9952,
+      "icc": 0.9957,
+      "paired_t": 2.7372,
+      "paired_p": 0.0075,
+      "acc_020mm_pct": 100.0
+    },
+    "Left 2nd Premolar (35) MDW": {
+      "n": 90,
+      "mae": 0.0682,
+      "mse": 0.00685,
+      "rmse": 0.0828,
+      "bias": 0.0196,
+      "sd_err": 0.0809,
+      "loa_95": "[-0.139, 0.178]",
+      "pearson_r": 0.9946,
+      "r2": 0.988,
+      "icc": 0.9889,
+      "paired_t": 2.2934,
+      "paired_p": 0.0242,
+      "acc_020mm_pct": 97.78
+    },
+    "Left E-Space (75 - 35)": {
+      "n": 90,
+      "mae": 0.0796,
+      "mse": 0.00972,
+      "rmse": 0.0986,
+      "bias": 0.0007,
+      "sd_err": 0.0991,
+      "loa_95": "[-0.194, 0.195]",
+      "pearson_r": 0.9919,
+      "r2": 0.9827,
+      "icc": 0.9832,
+      "paired_t": 0.0638,
+      "paired_p": 0.9493,
+      "acc_020mm_pct": 94.44
+    }
+  },
+  "regression_all_600": {
+    "Right 2nd Primary Molar (85) MDW": {
+      "n": 600,
+      "mae": 0.0611,
+      "mse": 0.00531,
+      "rmse": 0.0729,
+      "bias": 0.012,
+      "sd_err": 0.0719,
+      "loa_95": "[-0.129, 0.153]",
+      "pearson_r": 0.9972,
+      "r2": 0.9941,
+      "icc": 0.9944,
+      "paired_t": 4.091,
+      "paired_p": 0.0,
+      "acc_020mm_pct": 99.83
+    },
+    "Right 2nd Premolar (45) MDW": {
+      "n": 600,
+      "mae": 0.0621,
+      "mse": 0.00572,
+      "rmse": 0.0756,
+      "bias": 0.0161,
+      "sd_err": 0.074,
+      "loa_95": "[-0.129, 0.161]",
+      "pearson_r": 0.9956,
+      "r2": 0.9907,
+      "icc": 0.9912,
+      "paired_t": 5.3197,
+      "paired_p": 0.0,
+      "acc_020mm_pct": 99.5
+    },
+    "Right E-Space (85 - 45)": {
+      "n": 600,
+      "mae": 0.0878,
+      "mse": 0.01355,
+      "rmse": 0.1164,
+      "bias": -0.0024,
+      "sd_err": 0.1165,
+      "loa_95": "[-0.231, 0.226]",
+      "pearson_r": 0.9896,
+      "r2": 0.9776,
+      "icc": 0.9784,
+      "paired_t": -0.5012,
+      "paired_p": 0.6164,
+      "acc_020mm_pct": 95.33
+    },
+    "Left 2nd Primary Molar (75) MDW": {
+      "n": 600,
+      "mae": 0.0624,
+      "mse": 0.00565,
+      "rmse": 0.0751,
+      "bias": 0.0125,
+      "sd_err": 0.0742,
+      "loa_95": "[-0.133, 0.158]",
+      "pearson_r": 0.9972,
+      "r2": 0.9941,
+      "icc": 0.9943,
+      "paired_t": 4.1342,
+      "paired_p": 0.0,
+      "acc_020mm_pct": 99.5
+    },
+    "Left 2nd Premolar (35) MDW": {
+      "n": 600,
+      "mae": 0.0624,
+      "mse": 0.00586,
+      "rmse": 0.0765,
+      "bias": 0.0139,
+      "sd_err": 0.0753,
+      "loa_95": "[-0.134, 0.162]",
+      "pearson_r": 0.9958,
+      "r2": 0.9911,
+      "icc": 0.9915,
+      "paired_t": 4.5146,
+      "paired_p": 0.0,
+      "acc_020mm_pct": 99.33
+    },
+    "Left E-Space (75 - 35)": {
+      "n": 600,
+      "mae": 0.0888,
+      "mse": 0.01514,
+      "rmse": 0.1231,
+      "bias": -0.0044,
+      "sd_err": 0.1231,
+      "loa_95": "[-0.246, 0.237]",
+      "pearson_r": 0.9874,
+      "r2": 0.9739,
+      "icc": 0.9747,
+      "paired_t": -0.869,
+      "paired_p": 0.3852,
+      "acc_020mm_pct": 93.67
+    }
+  },
+  "segmentation_metrics_600": {
+    "train": {
+      "count": 420,
+      "overall_pixel_accuracy": 0.99052,
+      "binary_dice": 0.4564,
+      "binary_iou": 0.2996,
+      "binary_precision": 0.3886,
+      "binary_recall": 0.5654,
+      "mean_multiclass_dice": 0.4642,
+      "mean_multiclass_iou": 0.3226,
+      "per_class": {
+        "Right 2nd Primary Molar (85)": {
+          "dice": 0.3489,
+          "iou": 0.2236,
+          "precision": 0.3169,
+          "recall": 0.4006,
+          "pixel_accuracy": 0.99709
+        },
+        "Right 2nd Premolar (45)": {
+          "dice": 0.5743,
+          "iou": 0.4162,
+          "precision": 0.4728,
+          "recall": 0.7592,
+          "pixel_accuracy": 0.99834
+        },
+        "Left 2nd Primary Molar (75)": {
+          "dice": 0.3437,
+          "iou": 0.2185,
+          "precision": 0.2935,
+          "recall": 0.4294,
+          "pixel_accuracy": 0.99671
+        },
+        "Left 2nd Premolar (35)": {
+          "dice": 0.5899,
+          "iou": 0.4322,
+          "precision": 0.4935,
+          "recall": 0.767,
+          "pixel_accuracy": 0.99838
+        }
+      }
+    },
+    "val": {
+      "count": 90,
+      "overall_pixel_accuracy": 0.99034,
+      "binary_dice": 0.4466,
+      "binary_iou": 0.292,
+      "binary_precision": 0.3739,
+      "binary_recall": 0.5645,
+      "mean_multiclass_dice": 0.4522,
+      "mean_multiclass_iou": 0.313,
+      "per_class": {
+        "Right 2nd Primary Molar (85)": {
+          "dice": 0.3538,
+          "iou": 0.228,
+          "precision": 0.3115,
+          "recall": 0.4205,
+          "pixel_accuracy": 0.99712
+        },
+        "Right 2nd Premolar (45)": {
+          "dice": 0.5555,
+          "iou": 0.3999,
+          "precision": 0.4505,
+          "recall": 0.7476,
+          "pixel_accuracy": 0.99827
+        },
+        "Left 2nd Primary Molar (75)": {
+          "dice": 0.3392,
+          "iou": 0.2157,
+          "precision": 0.2825,
+          "recall": 0.4367,
+          "pixel_accuracy": 0.99671
+        },
+        "Left 2nd Premolar (35)": {
+          "dice": 0.5605,
+          "iou": 0.4083,
+          "precision": 0.4672,
+          "recall": 0.7336,
+          "pixel_accuracy": 0.99824
+        }
+      }
+    },
+    "test": {
+      "count": 90,
+      "overall_pixel_accuracy": 0.99066,
+      "binary_dice": 0.4346,
+      "binary_iou": 0.2801,
+      "binary_precision": 0.3433,
+      "binary_recall": 0.6048,
+      "mean_multiclass_dice": 0.4396,
+      "mean_multiclass_iou": 0.297,
+      "per_class": {
+        "Right 2nd Primary Molar (85)": {
+          "dice": 0.3359,
+          "iou": 0.211,
+          "precision": 0.28,
+          "recall": 0.437,
+          "pixel_accuracy": 0.99722
+        },
+        "Right 2nd Premolar (45)": {
+          "dice": 0.5294,
+          "iou": 0.3694,
+          "precision": 0.4048,
+          "recall": 0.7828,
+          "pixel_accuracy": 0.99823
+        },
+        "Left 2nd Primary Molar (75)": {
+          "dice": 0.3326,
+          "iou": 0.2081,
+          "precision": 0.2635,
+          "recall": 0.4717,
+          "pixel_accuracy": 0.99687
+        },
+        "Left 2nd Premolar (35)": {
+          "dice": 0.5605,
+          "iou": 0.3994,
+          "precision": 0.4367,
+          "recall": 0.8082,
+          "pixel_accuracy": 0.99834
+        }
+      }
+    },
+    "all": {
+      "count": 600,
+      "overall_pixel_accuracy": 0.99051,
+      "binary_dice": 0.4517,
+      "binary_iou": 0.2955,
+      "binary_precision": 0.3796,
+      "binary_recall": 0.5712,
+      "mean_multiclass_dice": 0.4587,
+      "mean_multiclass_iou": 0.3174,
+      "per_class": {
+        "Right 2nd Primary Molar (85)": {
+          "dice": 0.3477,
+          "iou": 0.2224,
+          "precision": 0.3105,
+          "recall": 0.4091,
+          "pixel_accuracy": 0.99712
+        },
+        "Right 2nd Premolar (45)": {
+          "dice": 0.5647,
+          "iou": 0.4067,
+          "precision": 0.4593,
+          "recall": 0.761,
+          "pixel_accuracy": 0.99831
+        },
+        "Left 2nd Primary Molar (75)": {
+          "dice": 0.3414,
+          "iou": 0.2166,
+          "precision": 0.2873,
+          "recall": 0.4368,
+          "pixel_accuracy": 0.99673
+        },
+        "Left 2nd Premolar (35)": {
+          "dice": 0.5811,
+          "iou": 0.4237,
+          "precision": 0.481,
+          "recall": 0.7682,
+          "pixel_accuracy": 0.99835
+        }
+      }
+    }
+  },
+  "classification_test_180_quadrants": {
+    "threshold_mm": 1.5,
+    "total_quadrants": 180,
+    "tp": 77,
+    "fp": 4,
+    "fn": 0,
+    "tn": 99,
+    "accuracy": 0.9778,
+    "precision": 0.9506,
+    "recall": 1.0,
+    "specificity": 0.9612,
+    "f1_score": 0.9747,
+    "cohens_kappa": 0.9549,
+    "roc_auc": 0.9986
+  },
+  "classification_all_1200_quadrants": {
+    "threshold_mm": 1.5,
+    "total_quadrants": 1200,
+    "tp": 641,
+    "fp": 51,
+    "fn": 11,
+    "tn": 497,
+    "accuracy": 0.9483,
+    "precision": 0.9263,
+    "recall": 0.9831,
+    "specificity": 0.9069,
+    "f1_score": 0.9539,
+    "cohens_kappa": 0.8953,
+    "roc_auc": 0.9929
+  },
+  "augmentation_robustness": {
+    "Original": {
+      "n_radiographs": 159,
+      "n_quadrants": 318,
+      "molar_mae": 0.057,
+      "molar_rmse": 0.0657,
+      "premolar_mae": 0.0558,
+      "premolar_rmse": 0.0665,
+      "espace_mae": 0.0808,
+      "espace_rmse": 0.1109,
+      "cls_accuracy": 0.9528,
+      "roc_auc": 0.9932
+    },
+    "Horizontal Flip": {
+      "n_radiographs": 159,
+      "n_quadrants": 318,
+      "molar_mae": 0.057,
+      "molar_rmse": 0.0657,
+      "premolar_mae": 0.0558,
+      "premolar_rmse": 0.0665,
+      "espace_mae": 0.0808,
+      "espace_rmse": 0.1109,
+      "cls_accuracy": 0.9528,
+      "roc_auc": 0.9932
+    },
+    "Rotation + Contrast": {
+      "n_radiographs": 159,
+      "n_quadrants": 318,
+      "molar_mae": 0.0701,
+      "molar_rmse": 0.0862,
+      "premolar_mae": 0.0689,
+      "premolar_rmse": 0.0851,
+      "espace_mae": 0.0978,
+      "espace_rmse": 0.1304,
+      "cls_accuracy": 0.9403,
+      "roc_auc": 0.9917
+    },
+    "Gamma + Mild Rotation": {
+      "n_radiographs": 123,
+      "n_quadrants": 246,
+      "molar_mae": 0.0633,
+      "molar_rmse": 0.0773,
+      "premolar_mae": 0.0703,
+      "premolar_rmse": 0.0864,
+      "espace_mae": 0.0955,
+      "espace_rmse": 0.1272,
+      "cls_accuracy": 0.9472,
+      "roc_auc": 0.9921
+    }
+  },
+  "descriptive_600": {
+    "Right 2nd Primary Molar (85) MDW (mm)": {
+      "n": 600,
+      "mean": 9.11,
+      "sd": 0.953,
+      "se": 0.039,
+      "median": 9.1,
+      "iqr": 1.3,
+      "min": 5.8,
+      "max": 12.1,
+      "ci95": "[9.034, 9.187]"
+    },
+    "Right 2nd Premolar (45) MDW (mm)": {
+      "n": 600,
+      "mean": 7.54,
+      "sd": 0.785,
+      "se": 0.032,
+      "median": 7.4,
+      "iqr": 1.1,
+      "min": 5.6,
+      "max": 10.4,
+      "ci95": "[7.477, 7.603]"
+    },
+    "Right E-Space (85 - 45) (mm)": {
+      "n": 600,
+      "mean": 1.569,
+      "sd": 0.779,
+      "se": 0.032,
+      "median": 1.6,
+      "iqr": 1.0,
+      "min": -2.1,
+      "max": 3.9,
+      "ci95": "[1.506, 1.631]"
+    },
+    "Left 2nd Primary Molar (75) MDW (mm)": {
+      "n": 600,
+      "mean": 9.181,
+      "sd": 0.979,
+      "se": 0.04,
+      "median": 9.2,
+      "iqr": 1.5,
+      "min": 5.8,
+      "max": 12.1,
+      "ci95": "[9.103, 9.260]"
+    },
+    "Left 2nd Premolar (35) MDW (mm)": {
+      "n": 600,
+      "mean": 7.651,
+      "sd": 0.813,
+      "se": 0.033,
+      "median": 7.5,
+      "iqr": 1.1,
+      "min": 5.6,
+      "max": 10.4,
+      "ci95": "[7.585, 7.716]"
+    },
+    "Left E-Space (75 - 35) (mm)": {
+      "n": 600,
+      "mean": 1.534,
+      "sd": 0.763,
+      "se": 0.031,
+      "median": 1.5,
+      "iqr": 1.1,
+      "min": -2.1,
+      "max": 3.9,
+      "ci95": "[1.473, 1.595]"
+    }
+  },
+  "paired_tests_600": {
+    "right_molar_vs_premolar": {
+      "n": 600,
+      "mean_diff": 1.5705,
+      "sd_diff": 0.7795,
+      "se_diff": 0.0318,
+      "t_stat": 49.3505,
+      "p_val": 3.2804031521763026e-213,
+      "w_pval": 3.4950533762286666e-96,
+      "cohens_d": 2.0147,
+      "pearson_r": 0.6129
+    },
+    "left_molar_vs_premolar": {
+      "n": 600,
+      "mean_diff": 1.5307,
+      "sd_diff": 0.761,
+      "se_diff": 0.0311,
+      "t_stat": 49.268,
+      "p_val": 7.334315335269981e-213,
+      "w_pval": 3.6521633434576664e-98,
+      "cohens_d": 2.0114,
+      "pearson_r": 0.6536
+    },
+    "bilateral_molar": {
+      "n": 600,
+      "mean_diff": -0.0709,
+      "sd_diff": 0.9033,
+      "se_diff": 0.0369,
+      "t_stat": -1.9236,
+      "p_val": 0.0548780138411541,
+      "w_pval": 0.1100627208419783,
+      "cohens_d": -0.0785,
+      "pearson_r": 0.5633
+    },
+    "bilateral_premolar": {
+      "n": 600,
+      "mean_diff": -0.1108,
+      "sd_diff": 0.8787,
+      "se_diff": 0.0359,
+      "t_stat": -3.0876,
+      "p_val": 0.002110837559890473,
+      "w_pval": 0.0021311162466553578,
+      "cohens_d": -0.1261,
+      "pearson_r": 0.3958
+    },
+    "bilateral_espace": {
+      "n": 600,
+      "mean_diff": 0.0352,
+      "sd_diff": 0.8683,
+      "se_diff": 0.0354,
+      "t_stat": 0.9921,
+      "p_val": 0.3215614880076318,
+      "w_pval": 0.13262155068805734,
+      "cohens_d": 0.0405,
+      "pearson_r": 0.366
+    }
+  },
+  "clinical_categories_600": {
+    "right": {
+      "adequate": [
+        334,
+        55.7
+      ],
+      "borderline": [
+        257,
+        42.8
+      ],
+      "negative": [
+        9,
+        1.5
+      ]
+    },
+    "left": {
+      "adequate": [
+        318,
+        53.0
+      ],
+      "borderline": [
+        276,
+        46.0
+      ],
+      "negative": [
+        6,
+        1.0
+      ]
+    }
+  }
+}
