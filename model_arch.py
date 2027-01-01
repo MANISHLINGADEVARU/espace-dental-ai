@@ -1,13 +1,19 @@
 """
-Deep Learning Architecture for Real-Time Dental Panoramic Tooth Segmentation:
-Two-Stage Coarse-to-Fine Attention Residual U-Net (AttentionResUNet) with
-Atrous Spatial Pyramid Pooling (ASPP) bottleneck and Attention Gates on skip connections.
+Deep Learning Architecture (v3) for Real-Time Dental Panoramic E-Space & Mesiodistal Width Analysis:
 
-Key Design Improvements over Vanilla U-Net:
-1. Residual Double-Conv Blocks (ResConvBlock) with GroupNorm + SiLU for stable convergence on small/medium medical datasets.
-2. Attention Gates (Oktay et al.) on every decoder skip connection to suppress background bone/borders and focus strictly on tooth crowns.
-3. ASPP Multi-Scale Dilated Bottleneck (dilations 1, 2, 4) so the model perceives full mandibular arch context (1st molar, 2nd primary molar, 1st primary molar, underlying 2nd premolar crypt).
-4. Pure visual image features (no CoordConv shortcut) so the model generalizes reliably to unseen raw OPGs with arbitrary framing, borders, magnification, or head tilt.
+3-Stage Anatomically-Grounded Deep Learning Pipeline:
+  - Stage 3A (`AttentionResUNet`, 1-ch, 128x256):
+      Pure-visual full-OPG localization of the 4 target mandibular teeth (85, 45, 75, 35)
+      across arbitrary scanners, borders, aspect ratios, and magnifications.
+  - Stage 3B (`AttentionResUNet`, 3-ch, 192x384):
+      High-resolution mandibular arch segmentation with Attention Gates + ASPP Bottleneck
+      for crisp 5-class localization and crown center estimation.
+  - Stage 3C (`ToothContactDSNTNet`, 4-ch, 96x96 physical 18mm x 18mm patch):
+      Per-tooth high-resolution (0.1875 mm/pixel) enamel-boundary segmentation and
+      Differentiable Spatial-to-Numerical Transform (DSNT) 2D Soft-Argmax Keypoint Network.
+      Directly predicts the exact Left/Right mesiodistal contact heatmaps and enamel crown mask
+      so mesiodistal width is measured directly from the tooth's physical enamel borders without
+      collapsing to dataset means.
 """
 import torch
 import torch.nn as nn
@@ -89,15 +95,9 @@ class ASPPBottleneck(nn.Module):
 class AttentionResUNet(nn.Module):
     """
     4-level Attention Residual U-Net with ASPP Bottleneck.
-    Input: (B, 1, H, W) normalized CLAHE grayscale radiograph (or zoomed mandibular ROI)
-    Output: (B, 5, H, W) segmentation logits for:
-      0: Background
-      1: Right Primary 2nd Molar (Tooth 85)
-      2: Right Permanent 2nd Premolar (Tooth 45)
-      3: Left Primary 2nd Molar (Tooth 75)
-      4: Left Permanent 2nd Premolar (Tooth 35)
+    Used for Stage 3A (Coarse Full-OPG 1-ch) and Stage 3B (High-Res Mandibular Arch 3-ch).
     """
-    def __init__(self, in_channels: int = 1, num_classes: int = 5, base_ch: int = 24):
+    def __init__(self, in_channels: int = 1, num_classes: int = 5, base_ch: int = 20):
         super().__init__()
         self.enc1 = ResConvBlock(in_channels, base_ch)
         self.pool1 = nn.MaxPool2d(2)
@@ -127,6 +127,11 @@ class AttentionResUNet(nn.Module):
         self.dec1 = ResConvBlock(base_ch * 2, base_ch)
 
         self.out_head = nn.Conv2d(base_ch, num_classes, kernel_size=1)
+        # Calibrated foreground prior bias so Stage 3A/3B learn foreground immediately on Epoch 1
+        with torch.no_grad():
+            self.out_head.bias.zero_()
+            if num_classes > 1:
+                self.out_head.bias[1:] = -2.2
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         e1 = self.enc1(x)
@@ -137,42 +142,76 @@ class AttentionResUNet(nn.Module):
 
         d4 = self.up4(b)
         d4 = self.dec4(torch.cat([d4, self.att4(d4, e4)], dim=1))
-
         d3 = self.up3(d4)
         d3 = self.dec3(torch.cat([d3, self.att3(d3, e3)], dim=1))
-
         d2 = self.up2(d3)
         d2 = self.dec2(torch.cat([d2, self.att2(d2, e2)], dim=1))
-
         d1 = self.up1(d2)
         d1 = self.dec1(torch.cat([d1, self.att1(d1, e1)], dim=1))
-
         return self.out_head(d1)
 
 
-class MultiTaskAttentionResUNet(AttentionResUNet):
+class ToothContactDSNTNet(nn.Module):
     """
-    Multi-Task High-Resolution ROI Attention Residual U-Net for Stage 3B:
-    Jointly predicts:
-      1. Crisp 5-class tooth segmentation logits (B, 5, H, W)
-      2. Differentiable Spatial-Attention tooth centroids (B, 4, 2) in normalized [0..1] ROI coordinates
-      3. Direct mesiodistal crown widths (B, 4) in normalized [0..1] ROI width units via
-         attention-pooled decoder features + spatial spread (directly supervised by clinical widths!).
+    Stage 3C: Per-Tooth High-Resolution (96x96 = 18mm x 18mm @ 0.1875 mm/px)
+    Enamel-Boundary Segmentation & DSNT (Differentiable Spatial-to-Numerical Transform)
+    Contact-Point Keypoint Network.
+
+    Input (B, 4, 96, 96):
+      - ch0: Normalized CLAHE X-ray tooth patch (18mm x 18mm physical window)
+      - ch1: Horizontal Sobel edge map (highlights vertical mesial/distal enamel walls)
+      - ch2: Tooth-type indicator (+1.0 for Primary 2nd Molar, -1.0 for Permanent 2nd Premolar)
+      - ch3: Stage 3B prior hint map (soft spatial probability around detected tooth)
+
+    Outputs:
+      - mask_logit: (B, 1, 96, 96) pixel-accurate tooth crown segmentation logit
+      - kp_probs:   (B, 2, 96, 96) 2D spatial softmax probability maps for [Left Contact, Right Contact]
+      - kp_coords:  (B, 2, 2) continuous sub-pixel DSNT coordinates in [0, 1] -> [[x_L, y_L], [x_R, y_R]]
     """
-    def __init__(self, in_channels: int = 3, num_classes: int = 5, base_ch: int = 20):
-        super().__init__(in_channels=in_channels, num_classes=num_classes, base_ch=base_ch)
-        # Per-tooth width regression head taking [attention_pooled_dec1 (base_ch) + spread_x + spread_y + cx + cy]
-        self.width_mlp = nn.Sequential(
-            nn.Linear(base_ch + 4, 48),
+    def __init__(self, in_channels: int = 4, base_ch: int = 20):
+        super().__init__()
+        self.enc1 = ResConvBlock(in_channels, base_ch)
+        self.pool1 = nn.MaxPool2d(2)
+        self.enc2 = ResConvBlock(base_ch, base_ch * 2)
+        self.pool2 = nn.MaxPool2d(2)
+        self.enc3 = ResConvBlock(base_ch * 2, base_ch * 4, dropout=0.05)
+        self.pool3 = nn.MaxPool2d(2)
+        self.enc4 = ResConvBlock(base_ch * 4, base_ch * 6, dropout=0.10)
+        self.pool4 = nn.MaxPool2d(2)
+
+        self.bottleneck = ASPPBottleneck(base_ch * 6, base_ch * 6)
+
+        self.up4 = nn.ConvTranspose2d(base_ch * 6, base_ch * 6, kernel_size=2, stride=2)
+        self.att4 = AttentionGate(base_ch * 6, base_ch * 6, base_ch * 3)
+        self.dec4 = ResConvBlock(base_ch * 12, base_ch * 4, dropout=0.05)
+
+        self.up3 = nn.ConvTranspose2d(base_ch * 4, base_ch * 4, kernel_size=2, stride=2)
+        self.att3 = AttentionGate(base_ch * 4, base_ch * 4, base_ch * 2)
+        self.dec3 = ResConvBlock(base_ch * 8, base_ch * 2)
+
+        self.up2 = nn.ConvTranspose2d(base_ch * 2, base_ch * 2, kernel_size=2, stride=2)
+        self.att2 = AttentionGate(base_ch * 2, base_ch * 2, base_ch)
+        self.dec2 = ResConvBlock(base_ch * 4, base_ch)
+
+        self.up1 = nn.ConvTranspose2d(base_ch, base_ch, kernel_size=2, stride=2)
+        self.att1 = AttentionGate(base_ch, base_ch, max(8, base_ch // 2))
+        self.dec1 = ResConvBlock(base_ch * 2, base_ch)
+
+        # Dedicated refined heads: enamel crown mask + 2 contact-point spatial heatmaps
+        self.mask_head = nn.Sequential(
+            nn.Conv2d(base_ch, base_ch, 3, padding=1, bias=False),
+            nn.GroupNorm(4, base_ch),
             nn.SiLU(inplace=True),
-            nn.Dropout(0.10),
-            nn.Linear(48, 16),
+            nn.Conv2d(base_ch, 1, 1),
+        )
+        self.kp_head = nn.Sequential(
+            nn.Conv2d(base_ch, base_ch, 3, padding=1, bias=False),
+            nn.GroupNorm(4, base_ch),
             nn.SiLU(inplace=True),
-            nn.Linear(16, 1),
-            nn.Sigmoid(),  # Normalized crown width in (0, 1) of ROI width (typically 0.08 to 0.16)
+            nn.Conv2d(base_ch, 2, 1),
         )
 
-    def forward_multitask(self, x: torch.Tensor):
+    def forward(self, x: torch.Tensor):
         e1 = self.enc1(x)
         e2 = self.enc2(self.pool1(e1))
         e3 = self.enc3(self.pool2(e2))
@@ -188,41 +227,16 @@ class MultiTaskAttentionResUNet(AttentionResUNet):
         d1 = self.up1(d2)
         d1 = self.dec1(torch.cat([d1, self.att1(d1, e1)], dim=1))
 
-        logits = self.out_head(d1)
-        probs = F.softmax(logits, dim=1)
+        mask_logit = self.mask_head(d1)
+        kp_logits = self.kp_head(d1)  # (B, 2, H, W)
 
-        B, _, H, W = probs.shape
-        device = probs.device
-        xs = torch.linspace(0.0, 1.0, W, device=device).view(1, 1, 1, W)
-        ys = torch.linspace(0.0, 1.0, H, device=device).view(1, 1, H, 1)
+        B, K, H, W = kp_logits.shape
+        # 2D Spatial Softmax (DSNT)
+        kp_probs = F.softmax(kp_logits.view(B, K, -1), dim=-1).view(B, K, H, W)
 
-        centroids = []
-        pred_widths = []
-        for c in range(1, 5):
-            # Sharpened spatial attention weights over predicted tooth class c
-            att = probs[:, c:c + 1, :, :] ** 1.5
-            att_sum = att.sum(dim=(2, 3), keepdim=True) + 1e-6
-            w_map = att / att_sum  # (B, 1, H, W)
-
-            cx = (w_map * xs).sum(dim=(2, 3))  # (B, 1)
-            cy = (w_map * ys).sum(dim=(2, 3))  # (B, 1)
-            var_x = (w_map * ((xs - cx.view(B, 1, 1, 1)) ** 2)).sum(dim=(2, 3))
-            var_y = (w_map * ((ys - cy.view(B, 1, 1, 1)) ** 2)).sum(dim=(2, 3))
-            std_x = torch.sqrt(var_x + 1e-6)  # (B, 1)
-            std_y = torch.sqrt(var_y + 1e-6)  # (B, 1)
-
-            feat_c = (d1 * w_map).sum(dim=(2, 3))  # (B, base_ch)
-            reg_in = torch.cat([feat_c, std_x, std_y, cx, cy], dim=1)
-            # Scale sigmoid output to [0.03, 0.28] of ROI width (anatomically covers 3 mm to 22 mm!)
-            w_norm = 0.03 + 0.25 * self.width_mlp(reg_in)
-
-            centroids.append(torch.cat([cx, cy], dim=1))  # (B, 2)
-            pred_widths.append(w_norm)  # (B, 1)
-
-        centroids_t = torch.stack(centroids, dim=1)       # (B, 4, 2)
-        pred_widths_t = torch.cat(pred_widths, dim=1)     # (B, 4)
-        return logits, centroids_t, pred_widths_t
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        logits, _, _ = self.forward_multitask(x)
-        return logits
+        xs = torch.linspace(0.0, 1.0, W, device=x.device).view(1, 1, 1, W)
+        ys = torch.linspace(0.0, 1.0, H, device=x.device).view(1, 1, H, 1)
+        cx = (kp_probs * xs).sum(dim=(2, 3))  # (B, 2)
+        cy = (kp_probs * ys).sum(dim=(2, 3))  # (B, 2)
+        kp_coords = torch.stack([cx, cy], dim=-1)  # (B, 2, 2): [:,0]=[x_L,y_L], [:,1]=[x_R,y_R]
+        return mask_logit, kp_probs, kp_coords

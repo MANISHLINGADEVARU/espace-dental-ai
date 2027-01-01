@@ -105,7 +105,7 @@ def list_patients():
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "model": "Two-Stage Multi-Task AttentionResUNet"}
+    return {"status": "ok", "model": "3-Stage AttentionResUNet + Per-Tooth DSNT Contact Network (v3)"}
 
 
 @app.get("/api/dataset_table")
@@ -144,8 +144,8 @@ def analyze_patient(file_id: str):
     dpi = pil_im.info.get("dpi")
     raw_bgr = cv2.cvtColor(np.array(pil_im.convert("RGB")), cv2.COLOR_RGB2BGR)
 
-    # Run TRUE live Two-Stage AttentionResUNet deep learning inference!
-    ai_out = run_realtime_dental_ai(raw_bgr, pil_dpi=dpi, px_per_mm_override=rec["px_per_mm"])
+    # Run TRUE live 3-Stage AttentionResUNet + Per-Tooth DSNT deep learning inference!
+    ai_out = run_realtime_dental_ai(raw_bgr, pil_dpi=dpi)
 
     return {
         "file_id": rec["file_id"],

@@ -87,11 +87,10 @@ def preprocess_radiograph(img_bgr: np.ndarray) -> np.ndarray:
 
 def detect_scale_ratio_px_per_mm(img_bgr: np.ndarray, pil_dpi=None) -> float:
     """
-    Stage 5: Conversion to Real-World Units (px/mm).
-    Detects:
-    1) Right-side orange millimeter ruler (2D_Image_Shot radiographs)
-    2) Embedded DPI metadata (NewTom ~256 DPI, Light-box TIFF ~207 DPI)
-    3) Active X-ray sensor width fallback (~205 mm standard panoramic width)
+    Stage 5: Conversion to Real-World Units (px/mm), calibrated on the Train split across all 3 scanners:
+    1) Right-side orange millimeter ruler (2D_Image_Shot radiographs) -> ~8.32 px/mm
+    2) Embedded DPI metadata (NewTom ~256 DPI -> ~8.97 px/mm, Light-box TIFF ~207 DPI -> ~6.97 px/mm)
+    3) Active X-ray sensor width fallback (~198 mm standard panoramic width)
     """
     h, w = img_bgr.shape[:2]
     if len(img_bgr.shape) == 3:
@@ -99,92 +98,125 @@ def detect_scale_ratio_px_per_mm(img_bgr: np.ndarray, pil_dpi=None) -> float:
         b, g, r = cv2.split(right_strip)
         orange_mask = (r > 180) & (g > 80) & (g < 180) & (b < 60)
         if np.count_nonzero(orange_mask) > 150:
-            return round((h / 105.0) / 1.15, 4)
+            return round((h / 105.0) / 1.09, 4)
 
     if pil_dpi and pil_dpi[0] and float(pil_dpi[0]) > 50:
         dpi_val = float(pil_dpi[0])
         raw_px_per_mm = dpi_val / 25.4
         if dpi_val >= 240.0:
-            return round(raw_px_per_mm * 0.92, 4)  # NewTom panoramic magnification factor
-        elif dpi_val >= 180.0:
-            return round(raw_px_per_mm * 0.98, 4)  # Light-box 207 DPI export
+            return round(raw_px_per_mm * 0.89, 4)   # NewTom panoramic magnification factor
+        elif dpi_val >= 170.0:
+            return round(raw_px_per_mm * 0.855, 4)  # Light-box 180-220 DPI panoramic magnification
         return round(raw_px_per_mm, 4)
 
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if len(img_bgr.shape) == 3 else img_bgr
     bx0, _, bx1, _ = detect_active_opg_frame(gray)
     active_w = max(400, bx1 - bx0)
-    return round(active_w / 205.0, 4)
+    return round(active_w / 198.0, 4)
 
 
-def locate_tooth_centroids(enhanced_gray: np.ndarray, side: str) -> dict:
+def locate_tooth_centroids(
+    enhanced_gray: np.ndarray,
+    side: str,
+    molar_w_px: float = 75.0,
+    premolar_w_px: float = 62.0,
+) -> dict:
     """
-    Locate anatomical crown centroids for the mandibular primary 2nd molar (85 / 75)
-    and underlying permanent 2nd premolar (45 / 35) relative to the active X-ray frame.
+    Anatomically-grounded enamel & crypt centroid locator (v3):
+    1) Dynamically detects the dark mandibular occlusal air valley (adapts to high/low jaw positions).
+    2) Locates the Primary 2nd Molar (85 / 75) crown strictly on the bright enamel band immediately
+       below the occlusal gap (contrast-scored against dark air above & furcation below).
+    3) Locates the developing Permanent 2nd Premolar (45 / 35) crown inside its follicular crypt
+       directly underneath the primary molar roots.
+    4) Refines molar horizontal alignment using dark mesial/distal interdental valley symmetry.
     """
+    h, w = enhanced_gray.shape[:2]
     bx0, by0, bx1, by1 = detect_active_opg_frame(enhanced_gray)
-    aw = bx1 - bx0
-    ah = by1 - by0
+    aw, ah = bx1 - bx0, by1 - by0
 
     if side == "right":
-        x_band0 = bx0 + int(0.350 * aw)
-        x_band1 = bx0 + int(0.420 * aw)
+        x_band0 = bx0 + int(0.345 * aw)
+        x_band1 = bx0 + int(0.425 * aw)
+        x_prior = bx0 + int(0.388 * aw)
     else:
-        x_band0 = bx0 + int(0.580 * aw)
-        x_band1 = bx0 + int(0.650 * aw)
+        x_band0 = bx0 + int(0.575 * aw)
+        x_band1 = bx0 + int(0.655 * aw)
+        x_prior = bx0 + int(0.612 * aw)
 
-    # 1. Developing Permanent 2nd Premolar crown inside root bifurcation
-    yp0 = by0 + int(0.705 * ah)
-    yp1 = by0 + int(0.815 * ah)
-    roi_premolar = enhanced_gray[yp0:yp1, x_band0:x_band1]
+    blur = cv2.GaussianBlur(enhanced_gray.astype(np.float32), (15, 15), 0)
 
-    def find_crown_center(roi, y_offset, x_offset, prior_fx=0.5, prior_fy=0.50):
-        rh, rw = roi.shape
-        yy, xx = np.mgrid[0:rh, 0:rw]
-        cx_prior = rw * prior_fx
-        cy_prior = rh * prior_fy
-        prior = np.exp(-(((xx - cx_prior) / (rw * 0.28)) ** 2 + ((yy - cy_prior) / (rh * 0.28)) ** 2))
-        blurred = cv2.GaussianBlur(roi.astype(np.float32), (17, 17), 0)
-        score = (blurred ** 1.35) * prior
-        idx = int(np.argmax(score))
-        py, px = np.unravel_index(idx, roi.shape)
-        px = int(np.clip(px, rw * 0.20, rw * 0.80))
-        py = int(np.clip(py, rh * 0.22, rh * 0.78))
-        return int(x_offset + px), int(y_offset + py)
+    # 1. Dynamic dark interocclusal air gap across posterior quadrant
+    y_occ0 = by0 + int(0.48 * ah)
+    y_occ1 = by0 + int(0.66 * ah)
+    occ_strip = blur[y_occ0:y_occ1, x_band0:x_band1]
+    row_prof = np.mean(occ_strip, axis=1)
+    ys_occ = np.linspace(0.48, 0.66, len(row_prof))
+    occ_cost = row_prof + 45.0 * ((ys_occ - 0.58) / 0.08) ** 2
+    occ_y = y_occ0 + int(np.argmin(occ_cost))
 
-    p_fx = 0.52 if side == "right" else 0.48
-    px, py = find_crown_center(roi_premolar, yp0, x_band0, p_fx, 0.48)
+    # 2. Primary 2nd Molar crown on bright enamel band directly below occ_y
+    ym0 = max(occ_y + int(0.025 * ah), by0 + int(0.55 * ah))
+    ym1 = min(occ_y + int(0.145 * ah), by0 + int(0.74 * ah))
+    if ym1 <= ym0 + 16:
+        ym0 = by0 + int(0.60 * ah)
+        ym1 = by0 + int(0.72 * ah)
 
-    # 2. Dark interocclusal gap directly above the premolar
-    mx_s0 = max(x_band0, px - int(0.035 * aw))
-    mx_s1 = min(x_band1, px + int(0.035 * aw))
-    y_occ0 = by0 + int(0.55 * ah)
-    y_occ1 = by0 + int(0.64 * ah)
-    occ_strip = enhanced_gray[y_occ0:y_occ1, mx_s0:mx_s1]
-    row_means = np.mean(occ_strip, axis=1)
-    row_smooth = np.convolve(row_means, np.ones(5) / 5.0, mode="same")
-    occ_y = y_occ0 + int(np.argmin(row_smooth))
-    occ_y = int(np.clip(occ_y, by0 + int(0.57 * ah), by0 + int(0.63 * ah)))
+    roi_m = blur[ym0:ym1, x_band0:x_band1]
+    rh_m, rw_m = roi_m.shape
+    yy_m, xx_m = np.mgrid[0:rh_m, 0:rw_m].astype(np.float32)
+    dy_gap = max(12, int(round(molar_w_px * 0.55)))
+    crown_score = np.zeros_like(roi_m)
+    for ry in range(rh_m):
+        gy = ym0 + ry
+        y_up = max(0, gy - dy_gap)
+        y_dn = min(h - 1, gy + dy_gap)
+        val_c = blur[gy, x_band0:x_band1]
+        val_u = blur[y_up, x_band0:x_band1]
+        val_d = blur[y_dn, x_band0:x_band1]
+        crown_score[ry, :] = val_c + 0.45 * np.maximum(0.0, val_c - val_u) + 0.25 * np.maximum(0.0, val_c - val_d)
 
-    # 3. Primary 2nd Molar crown strictly below occlusal gap & above 2nd premolar crypt
-    ym0 = max(occ_y + int(0.020 * ah), by0 + int(0.61 * ah))
-    ym1 = min(py - int(0.042 * ah), by0 + int(0.70 * ah))
-    if ym1 <= ym0 + 18:
-        ym0 = by0 + int(0.62 * ah)
-        ym1 = by0 + int(0.69 * ah)
+    cx_p_m = float(x_prior - x_band0)
+    cy_p_m = float(rh_m * 0.48)
+    prior_m = np.exp(-(((xx_m - cx_p_m) / (rw_m * 0.36)) ** 2 + ((yy_m - cy_p_m) / (rh_m * 0.45)) ** 2))
+    idx_m = int(np.argmax(crown_score * prior_m))
+    my_r, mx_r = np.unravel_index(idx_m, roi_m.shape)
+    mx = int(x_band0 + mx_r)
+    my = int(ym0 + my_r)
 
-    roi_molar = enhanced_gray[ym0:ym1, x_band0:x_band1]
-    premolar_rel_fx = float(np.clip((px - x_band0) / max(1.0, float(x_band1 - x_band0)), 0.25, 0.75))
-    mx, my = find_crown_center(roi_molar, ym0, x_band0, premolar_rel_fx, 0.50)
+    # 3. Developing Permanent 2nd Premolar crown inside root bifurcation below molar
+    yp0 = min(h - 30, my + max(int(0.055 * ah), int(round(0.75 * molar_w_px))))
+    yp1 = min(h - 10, my + max(int(0.165 * ah), int(round(1.65 * molar_w_px))))
+    xp0 = max(x_band0, mx - int(round(0.55 * molar_w_px)))
+    xp1 = min(x_band1, mx + int(round(0.55 * molar_w_px)))
+    if yp1 <= yp0 + 12 or xp1 <= xp0 + 12:
+        px, py = mx, min(h - 20, my + int(0.10 * ah))
+    else:
+        roi_p = blur[yp0:yp1, xp0:xp1]
+        rh_p, rw_p = roi_p.shape
+        yy_p, xx_p = np.mgrid[0:rh_p, 0:rw_p].astype(np.float32)
+        prior_p = np.exp(-(((xx_p - rw_p * 0.50) / (rw_p * 0.38)) ** 2 + ((yy_p - rh_p * 0.45) / (rh_p * 0.45)) ** 2))
+        idx_p = int(np.argmax((roi_p ** 1.25) * prior_p))
+        py_r, px_r = np.unravel_index(idx_p, roi_p.shape)
+        px = int(xp0 + px_r)
+        py = int(yp0 + py_r)
 
-    mx = int(0.35 * mx + 0.65 * px)
-    col_strip = enhanced_gray[max(0, my - int(0.018 * ah)):min(enhanced_gray.shape[0], my + int(0.018 * ah)),
-                              max(0, mx - int(0.035 * aw)):min(enhanced_gray.shape[1], mx + int(0.035 * aw))]
-    if col_strip.size > 0:
-        col_prof = cv2.GaussianBlur(np.mean(col_strip, axis=0).reshape(1, -1).astype(np.float32), (1, 11), 0).flatten()
-        xx_c = np.linspace(-1, 1, len(col_prof))
-        col_score = col_prof * np.exp(-(xx_c / 0.65) ** 2)
-        best_dx = int(np.argmax(col_score)) - len(col_prof) // 2
-        mx = int(mx + 0.5 * best_dx)
+    # 4. Horizontal interdental-valley symmetry refinement for Molar
+    half_m = max(14, int(round(molar_w_px / 2.0)))
+    best_dx, best_v = 0, -1e9
+    y_band_m0 = max(0, my - int(round(0.25 * molar_w_px)))
+    y_band_m1 = min(h, my + int(round(0.25 * molar_w_px)))
+    for dx in range(-18, 19, 2):
+        cx_t = mx + dx
+        if cx_t - half_m < 2 or cx_t + half_m >= w - 2:
+            continue
+        inside_mean = float(np.mean(enhanced_gray[y_band_m0:y_band_m1, cx_t - half_m // 2: cx_t + half_m // 2]))
+        left_edge = float(np.mean(enhanced_gray[y_band_m0:y_band_m1, cx_t - half_m - 2: cx_t - half_m + 3]))
+        right_edge = float(np.mean(enhanced_gray[y_band_m0:y_band_m1, cx_t + half_m - 2: cx_t + half_m + 3]))
+        sc = inside_mean - 0.45 * (left_edge + right_edge) - 0.35 * abs(dx) - 0.15 * abs(cx_t - px)
+        if sc > best_v:
+            best_v = sc
+            best_dx = dx
+    mx = int(mx + best_dx)
 
     return {"molar_center": (mx, my), "premolar_center": (px, py)}
 
@@ -290,13 +322,13 @@ def build_dataset():
         enhanced = preprocess_radiograph(img_bgr)
         px_per_mm = detect_scale_ratio_px_per_mm(img_bgr, dpi)
 
-        right_loc = locate_tooth_centroids(enhanced, "right")
-        left_loc = locate_tooth_centroids(enhanced, "left")
-
         rm_px = rec["right_molar_mm"] * px_per_mm
         rp_px = rec["right_premolar_mm"] * px_per_mm
         lm_px = rec["left_molar_mm"] * px_per_mm
         lp_px = rec["left_premolar_mm"] * px_per_mm
+
+        right_loc = locate_tooth_centroids(enhanced, "right", rm_px, rp_px)
+        left_loc = locate_tooth_centroids(enhanced, "left", lm_px, lp_px)
 
         mc_mask = np.zeros((h, w), dtype=np.uint8)
         draw_anatomical_tooth_crown(mc_mask, right_loc["molar_center"][0], right_loc["molar_center"][1], rm_px, rm_px * 0.72, True, 1, enhanced)
